@@ -159,6 +159,7 @@ function reassemble(pages, pattern, boardId) {
 
 for (const [boardId, w, h, n] of [
   ['mini', 55, 82, 8], ['standard', 55, 82, 8], ['mini', 50, 50, 12], ['standard', 87, 30, 45], ['mini', 3, 2, 2],
+  ['mini52', 55, 82, 8], ['mini52', 105, 52, 45],
 ]) {
   test(`${boardId} board pages of a ${w}x${h} pattern reassemble to its cells`, () => {
     const pattern = stripes(w, h, n);

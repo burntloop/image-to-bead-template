@@ -6,6 +6,7 @@ const blank = (width, height) => ({ width, height, cells: new Int16Array(width *
 
 test('board sizes', () => {
   assert.equal(BOARDS.mini.size, 50);
+  assert.equal(BOARDS.mini52.size, 52);
   assert.equal(BOARDS.standard.size, 29);
 });
 

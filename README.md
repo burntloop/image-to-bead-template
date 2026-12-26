@@ -1,6 +1,6 @@
 # Bead Pattern Maker
 
-Turns a picture into a fuse bead pattern you can print, for mini 50 x 50 pegboards (2.6mm beads) or standard 29 x 29 pegboards (5mm beads). It is a single file that runs in your web browser. There is nothing to install, and your picture is not uploaded anywhere.
+Turns a picture into a fuse bead pattern you can print, for mini 50 x 50 or 52 x 52 pegboards (2.6mm beads) or standard 29 x 29 pegboards (5mm beads). It is a single file that runs in your web browser. There is nothing to install, and your picture is not uploaded anywhere.
 
 ![The page showing its sample toucan drawing as beads](docs/screenshot.png)
 
@@ -9,7 +9,7 @@ Turns a picture into a fuse bead pattern you can print, for mini 50 x 50 pegboar
 Save `bead-pattern-maker.html` to your computer and double-click it. It opens in your web browser and works without an internet connection. It starts with a sample toucan so you can try the controls.
 
 1. **Add your picture.** Click "Add your picture", drop a file onto the page, or paste an image (PNG, JPG, WebP, GIF, BMP or SVG).
-2. **Pick the pegboard**, "Mini 50 x 50" or "Standard 29 x 29".
+2. **Pick the pegboard**, "Mini 50 x 50", "Mini 52 x 52" or "Standard 29 x 29". Count the pegs on yours if you are not sure: on patterns that span several boards, the wrong choice leaves gaps.
 3. **Check the preview.** Zoom with + and -, press "Fit" to see it all again, or tick "Numbers" to show the color numbers on the beads.
 4. Change the title if you like, then press **Download PDF**.
 

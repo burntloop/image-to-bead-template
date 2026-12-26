@@ -1,6 +1,8 @@
+/** `beads` is the bead size a board takes: 'mini' (2.6mm) or 'standard' (5mm). */
 export const BOARDS = {
-  mini: { id: 'mini', name: 'Mini', size: 50, label: 'Mini (50x50)' },
-  standard: { id: 'standard', name: 'Standard', size: 29, label: 'Standard (29x29)' },
+  mini: { id: 'mini', beads: 'mini', size: 50, label: 'Mini (50x50)' },
+  mini52: { id: 'mini52', beads: 'mini', size: 52, label: 'Mini (52x52)' },
+  standard: { id: 'standard', beads: 'standard', size: 29, label: 'Standard (29x29)' },
 };
 
 /** 0 -> A, 25 -> Z, 26 -> AA, 27 -> AB ... */

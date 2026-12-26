@@ -134,6 +134,21 @@ test('changing the board refits, but never touches a size the user chose', async
   assert.equal(ui.width, 58, 'uses the board just chosen');
 });
 
+test('52 x 52 boards are mini boards with room for more', async (page) => {
+  await upload(page, fixture('cartoon-white.png'), 'Cartoon white');
+  let ui = await change(page, () => page.check('[name=board][value=mini52]'));
+  assert.equal(Math.max(ui.width, ui.height), 52);
+  assert.match(await page.textContent('#facts'), /1 mini board$/);
+  assert.match(await page.textContent('#beads-note'), /Perler Mini/);
+  assert.equal(await page.locator('#beads optgroup').first().getAttribute('label'), 'Mini beads');
+  let file = await download(page);
+  assert.equal(path.basename(file), 'cartoon-white-mini52.pdf');
+  checkPdf(file, ui, { boardLabel: 'Mini (52x52)', title: 'Cartoon white' });
+  ui = await change(page, () => page.click('text=2 boards wide'));
+  assert.equal(ui.width, 104);
+  checkPdf(await download(page), ui, { boardLabel: 'Mini (52x52)', title: 'Cartoon white' });
+});
+
 test('an unwanted colour goes to its neighbours and can be brought back', async (page) => {
   await upload(page, fixture('cartoon-transparent.png'), 'Cartoon transparent');
   const before = await readUi(page);

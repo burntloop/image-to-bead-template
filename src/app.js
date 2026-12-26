@@ -59,6 +59,7 @@ function main(ownSource) {
   }
   const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
   const palette = () => (state.beads === MATCH ? null : getPalette(state.beads));
+  const beadSize = () => BOARDS[state.board].beads;
   const unused = () => state.unused[state.beads] || [];
   function show(node, message) {
     node.textContent = message;
@@ -99,7 +100,7 @@ function main(ownSource) {
 
   function convertOptions() {
     const { maxColors, background, sampling, cleanup, dither, trim, brightness, contrast, saturation } = state;
-    const options = { ...sizeOptions(), beadSize: state.board, maxColors, background, sampling, cleanup, dither, trim, brightness, contrast, saturation };
+    const options = { ...sizeOptions(), beadSize: beadSize(), maxColors, background, sampling, cleanup, dither, trim, brightness, contrast, saturation };
     const range = palette();
     if (!range) return { ...options, colors: MATCH, exclude: unused().map(({ hex, name }) => ({ hex, name })) };
     const mine = owned(range.id);
@@ -177,7 +178,7 @@ function main(ownSource) {
     const boards = usedBoards();
     $('facts').replaceChildren(
       el('b', { textContent: count(pattern.totalBeads, 'bead') }),
-      `${count(pattern.colors.length, 'color')}, ${count(boards, `${state.board} board`)}`,
+      `${count(pattern.colors.length, 'color')}, ${count(boards, `${beadSize()} board`)}`,
     );
   }
 
@@ -190,7 +191,7 @@ function main(ownSource) {
     $('width-slider').max = Math.min(tallest, Math.max(one * 4, width));
     if (!sliding) $('width-slider').value = width;
 
-    const cm = [width, height].map((n) => n * PITCH_CM[state.board]);
+    const cm = [width, height].map((n) => n * PITCH_CM[beadSize()]);
     const round = (v) => (v < 10 ? Math.round(v * 10) / 10 : Math.round(v));
     const measure = (sides, unit) => `${round(sides[0])}\u00a0x\u00a0${round(sides[1])}\u00a0${unit}`;
     const capped = state.size.mode === 'width' && width < state.size.width ? ' This is as big as this picture can go.' : '';
@@ -267,14 +268,14 @@ function main(ownSource) {
   }
 
   function renderBeads() {
-    const fits = (p) => p.beadSize === state.board || p.beadSize === 'both';
+    const fits = (p) => p.beadSize === beadSize() || p.beadSize === 'both';
     const option = (p) => el('option', { value: p.id, textContent: p.name });
     const group = (label, list) => {
       const node = el('optgroup', { label });
       node.append(...list.map(option));
       return node;
     };
-    const [here, other] = state.board === 'mini' ? ['Mini beads', 'Standard 5mm beads'] : ['Standard 5mm beads', 'Mini beads'];
+    const [here, other] = beadSize() === 'mini' ? ['Mini beads', 'Standard 5mm beads'] : ['Standard 5mm beads', 'Mini beads'];
     $('beads').replaceChildren(
       el('option', { value: MATCH, textContent: 'Match the image (any brand)' }),
       group(here, PALETTES.filter(fits)),
@@ -282,7 +283,7 @@ function main(ownSource) {
     );
     $('beads').value = state.beads;
     const range = palette();
-    show($('beads-note'), range ? range.note || '' : `Uses the picture\u2019s own colors, so you can pick your closest bead by eye. A similar ${state.board === 'mini' ? 'Perler Mini, Mard or Artkal' : 'Perler, Artkal or Hama'} bead is named where there is one.`);
+    show($('beads-note'), range ? range.note || '' : `Uses the picture\u2019s own colors, so you can pick your closest bead by eye. A similar ${beadSize() === 'mini' ? 'Perler Mini, Mard or Artkal' : 'Perler, Artkal or Hama'} bead is named where there is one.`);
     $('owned').hidden = !range;
     if (range) renderOwned();
     renderUnused();
