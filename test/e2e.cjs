@@ -159,6 +159,11 @@ test('bead ranges: names, codes, unwanted colours and My colours', async (page) 
 
   await page.click('#owned summary');
   assert.match(await page.textContent('#owned-count'), /^102 of 103$/);
+  for (const spelling of ['gray', 'Grey']) {
+    await page.fill('#owned-search', spelling);
+    assert.equal(await page.locator('#owned-list label').count(), 3, spelling);
+  }
+  await page.fill('#owned-search', '');
   await page.click('#owned-none');
   await page.waitForSelector('#blank:not([hidden])');
   for (const name of ['Black', 'White', 'Cheddar']) {
@@ -268,7 +273,7 @@ test('small JPEGs of drawings and pixel art stay clean', async (page) => {
     await upload(page, { name: `cub ${width}.jpg`, mimeType: 'image/jpeg', buffer }, `Cub ${width}`);
     const ui = await readUi(page);
     assert.ok(ui.colors.length >= 6 && ui.colors.length <= 8, `${ui.colors.length} colours at ${width}`);
-    assert.ok(!ui.colors.some((c) => /grey/i.test(c.name)), ui.colors.map((c) => c.name).join());
+    assert.ok(!ui.colors.some((c) => /gray/i.test(c.name)), ui.colors.map((c) => c.name).join());
   }
   const buffer = await redraw(page, 'sprite-1x.png', { width: 120, height: 140, page: [160, 180], smooth: false, type: 'image/jpeg', quality: 0.5 });
   await upload(page, { name: 'thumb.jpg', mimeType: 'image/jpeg', buffer }, 'Thumb');
@@ -376,8 +381,9 @@ test('similar beads are named in the size of the board', async (page) => {
   await upload(page, fixture('sprite-13x.png'), 'Sprite 13x');
   const details = (ui) => ui.colors.map((c) => c.detail).join('\n');
   assert.match(details(await readUi(page)), /Mard|Artkal C/);
+  assert.doesNotMatch(details(await readUi(page)), /Perler (?!Mini)/);
   const ui = await change(page, () => page.check('[name=board][value=standard]'));
-  assert.doesNotMatch(details(ui), /Mard|Artkal C/);
+  assert.doesNotMatch(details(ui), /Mard|Artkal C|Perler Mini/);
   assert.match(details(ui), /Artkal S|Hama/);
   assert.match(await page.textContent('#beads-note'), /Artkal or Hama/);
 });
@@ -435,6 +441,11 @@ test('claude.ai: saves through the host, survives a decline and a reload', async
   },
 });
 
+test('claude.ai: someone who may not save files is told where they can', async (page) => {
+  await page.click('#download');
+  await page.waitForFunction(() => /web link or the file version/.test(document.getElementById('save-note').textContent));
+}, { init: () => { window.claude = { use: async () => null }; } });
+
 test('fits a small phone; preview zoom, numbers and highlight respond', async (page) => {
   for (const width of [360, 390, 720, 1440]) {
     await page.setViewportSize({ width, height: 800 });
@@ -457,13 +468,101 @@ test('fits a small phone; preview zoom, numbers and highlight respond', async (p
   assert.ok(!(await shot()).equals(plain));
 });
 
+const PHONE = { viewport: { width: 375, height: 553 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+
+/** One finger from (x, y), moved by (dx, dy), as the browser itself sees it. */
+async function swipe(page, x, y, dx, dy) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', { x, y });
+  for (let i = 1; i <= 10; i++) {
+    await touch('touchMove', { x: x + (dx * i) / 10, y: y + (dy * i) / 10 });
+    await page.waitForTimeout(16);
+  }
+  await touch('touchEnd');
+  await page.waitForTimeout(500);
+  await settled(page);
+  await cdp.detach();
+}
+
+test('phone: scrolling with a finger on a slider changes nothing, sliding sideways does', async (page) => {
+  await page.evaluate(() => (document.getElementById('fine').open = true));
+  const before = await readUi(page);
+  const values = () => page.$$eval('input[type=range]', (all) => all.map((s) => s.value));
+  const start = await values();
+  const at = async (id) => {
+    await page.evaluate((i) => scrollBy(0, document.getElementById(i).getBoundingClientRect().top - innerHeight * 0.7), id);
+    await page.waitForTimeout(100);
+    const box = await page.locator(`#${id}`).boundingBox();
+    return [box.x + box.width * 0.8, box.y + box.height / 2];
+  };
+  for (const id of ['width-slider', 'colours', 'cleanup', 'brightness', 'contrast', 'saturation']) {
+    const spot = await at(id);
+    const top = await page.evaluate(() => scrollY);
+    await swipe(page, ...spot, 0, -120);
+    assert.ok(await page.evaluate(() => scrollY) > top + 50, `${id}: the page scrolls`);
+    assert.deepEqual(await values(), start, id);
+    assert.deepEqual(await readUi(page), before, id);
+  }
+  const refit = await change(page, () => page.check('[name=board][value=standard]'));
+  assert.equal(Math.max(refit.width, refit.height), 29, 'the size is still automatic');
+  await swipe(page, ...await at('width-slider'), -60, 2);
+  const slid = await readUi(page);
+  assert.ok(slid.width > 40, `sideways sets the width: ${slid.width}`);
+  assert.equal(await page.inputValue('#width'), String(slid.width));
+}, { context: PHONE });
+
+test('phone: adding a picture comes first, then Download stays in reach', async (page) => {
+  const reachable = (id) => page.evaluate((i) => {
+    const { left, right, top, bottom } = document.getElementById(i).getBoundingClientRect();
+    const hit = document.elementFromPoint((left + right) / 2, bottom - 1);
+    return top >= 0 && bottom <= innerHeight && !!hit?.closest('.drop, .go');
+  }, id);
+  for (const [width, height] of [[320, 568], [360, 560], [375, 553], [375, 629], [390, 664]]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(await reachable('drop-title'), `${width}x${height}`);
+  }
+  assert.equal(await page.innerText('#drop-hint'), 'Tap to choose one');
+  await upload(page, fixture('sprite-13x.png'), 'Sprite 13x');
+  await page.evaluate(() => scrollTo(0, 0));
+  assert.ok(await reachable('download'));
+}, { context: PHONE });
+
+test('phone on its side: the page still scrolls below a zoomed preview', async (page) => {
+  await page.check('#numbers');
+  await page.evaluate(() => scrollTo(0, document.getElementById('preview').getBoundingClientRect().top + scrollY));
+  const top = await page.evaluate(() => scrollY);
+  await swipe(page, 375, 250, 0, -80);
+  assert.ok(await page.evaluate(() => scrollY) > top + 30);
+}, { context: { ...PHONE, viewport: { width: 750, height: 342 } } });
+
+test('the note about a saved PDF goes away once the pattern or the PDF settings change', async (page) => {
+  const note = () => page.textContent('#save-note');
+  for (const [what, act] of [
+    ['size', () => page.click('text=2 boards wide')],
+    ['board', () => page.check('[name=board][value=standard]')],
+    ['colors', () => page.click('.drop-colour')],
+    ['title', () => page.fill('#title', 'Bird')],
+    ['paper', () => page.selectOption('#paper', 'a4')],
+    ['blank boards', () => page.uncheck('#skip')],
+    ['guides', () => page.check('#guides')],
+    ['picture', () => upload(page, fixture('sprite-13x.png'), 'Sprite 13x')],
+  ]) {
+    await download(page);
+    await page.waitForFunction(() => /is in your downloads/.test(document.getElementById('save-note').textContent));
+    await act();
+    assert.equal(await note(), '', what);
+    await settled(page);
+  }
+});
+
 (async () => {
   const only = process.argv[2]; // part of a test's name
   const picked = tests.filter((t) => !only || t.name.includes(only));
   const browser = await chromium.launch();
   let failed = 0;
   for (const { name, run, options } of picked) {
-    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, ...options.context });
     const page = await context.newPage();
     const trouble = [];
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && trouble.push(`console: ${m.text()}`));

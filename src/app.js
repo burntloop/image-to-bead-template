@@ -2,7 +2,7 @@ import { BOARDS, layoutBoards } from './boards.js';
 import { createEngine, serveAsWorker } from './engine.js';
 import { loadImage, PictureError } from './load-image.js';
 import { PALETTES, getPalette } from './palettes.js';
-import { createPreview, patternPicture } from './preview.js';
+import { createPreview, inkOn, patternPicture } from './preview.js';
 import { SAMPLE_SVG, SAMPLE_TITLE } from './sample.js';
 
 // The same script runs as the page and, started again from its own text, as the background worker.
@@ -60,10 +60,6 @@ function main(ownSource) {
   const count = (n, one, many = `${one}s`) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
   const palette = () => (state.beads === MATCH ? null : getPalette(state.beads));
   const unused = () => state.unused[state.beads] || [];
-  const inkOn = (hex) => {
-    const [r, g, b] = [1, 3, 5].map((i) => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2);
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#111' : '#fff';
-  };
   function show(node, message) {
     node.textContent = message;
     node.hidden = !message;
@@ -116,6 +112,7 @@ function main(ownSource) {
   let again = false;
   function update(delay = 0) {
     clearTimeout(timer);
+    say(''); // what was saved is no longer what is on screen
     $('download').disabled = true;
     timer = setTimeout(convert, delay);
   }
@@ -285,7 +282,7 @@ function main(ownSource) {
     );
     $('beads').value = state.beads;
     const range = palette();
-    show($('beads-note'), range ? (range.note || '').replaceAll('olour', 'olor') : `Uses the picture\u2019s own colors, so you can pick your closest bead by eye. A similar ${state.board === 'mini' ? 'Perler, Mard or Artkal' : 'Perler, Artkal or Hama'} bead is named where there is one.`);
+    show($('beads-note'), range ? range.note || '' : `Uses the picture\u2019s own colors, so you can pick your closest bead by eye. A similar ${state.board === 'mini' ? 'Perler Mini, Mard or Artkal' : 'Perler, Artkal or Hama'} bead is named where there is one.`);
     $('owned').hidden = !range;
     if (range) renderOwned();
     renderUnused();
@@ -294,15 +291,16 @@ function main(ownSource) {
   function renderOwned() {
     const range = palette();
     const mine = owned(range.id);
-    const find = $('owned-search').value.trim().toLowerCase();
-    $('owned-count').textContent = `${range.colors.filter((c) => mine.has(c.code)).length} of ${range.colors.length}`;
-    const shown = range.colors.filter((c) => `${c.name} ${c.code}`.toLowerCase().includes(find));
+    const plain = (text) => text.toLowerCase().replaceAll('grey', 'gray'); // brands spell it either way
+    const find = plain($('owned-search').value.trim());
+    countOwned();
+    const shown = range.colors.filter((c) => plain(`${c.name} ${c.code}`).includes(find));
     $('owned-list').replaceChildren(...shown.map((c) => {
       const box = el('input', { type: 'checkbox', checked: mine.has(c.code), value: c.code });
       box.onchange = () => {
         if (box.checked) mine.add(c.code);
         else mine.delete(c.code);
-        ownedChanged(false);
+        ownedChanged();
       };
       const dot = el('span', { className: 'dot' });
       dot.style.background = c.hex;
@@ -313,11 +311,14 @@ function main(ownSource) {
     return shown;
   }
 
-  function ownedChanged(redrawList) {
-    const range = palette();
-    saveOwned(range.id);
-    if (redrawList) renderOwned();
-    else $('owned-count').textContent = `${range.colors.filter((c) => owned(range.id).has(c.code)).length} of ${range.colors.length}`;
+  function countOwned() {
+    const { id, colors } = palette();
+    $('owned-count').textContent = `${colors.filter((c) => owned(id).has(c.code)).length} of ${colors.length}`;
+  }
+
+  function ownedChanged() {
+    saveOwned(state.beads);
+    countOwned();
     update(250);
   }
 
@@ -342,7 +343,7 @@ function main(ownSource) {
     for (const id of ['dither', 'trim', 'skip', 'guides']) $(id).checked = state[id];
     for (const [id, , , , words] of SLIDERS) {
       $(id).value = state[id];
-      $(`${id}-out`).textContent = words ? words[state[id]] : state[id];
+      $(`${id}-out`).textContent = words?.[state[id]] ?? state[id];
     }
     $('drop-title').textContent = kept ? 'Change picture' : 'Add your picture';
     $('drop').classList.toggle('has', !!kept);
@@ -438,13 +439,12 @@ function main(ownSource) {
 
   // --- Controls -------------------------------------------------------------------------------
 
-  $('sliders').append(...SLIDERS.map(([id, label, min, max]) => {
+  $('sliders').append(...SLIDERS.map(([id, label, min, max, words]) => {
     const input = el('input', { type: 'range', id, min, max, step: 1 });
     const row = el('div', { className: 'title-row' }, el('label', { className: 'title', htmlFor: id, textContent: label }), el('output', { id: `${id}-out` }));
     input.oninput = () => {
       state[id] = +input.value;
-      const words = SLIDERS.find((s) => s[0] === id)[4];
-      $(`${id}-out`).textContent = words ? words[state[id]] : state[id];
+      $(`${id}-out`).textContent = words?.[state[id]] ?? state[id];
       update(150);
     };
     return el('div', {}, row, input);
@@ -471,7 +471,8 @@ function main(ownSource) {
         if (on) mine.add(c.code);
         else mine.delete(c.code);
       }
-      ownedChanged(true);
+      renderOwned();
+      ownedChanged();
     };
   }
 
@@ -520,16 +521,40 @@ function main(ownSource) {
     syncControls();
     update();
   };
-  $('title').oninput = () => (state.title = $('title').value);
-  $('paper').onchange = () => (state.paper = $('paper').value);
-  $('guides').onchange = () => (state.guides = $('guides').checked);
+  $('title').oninput = () => {
+    state.title = $('title').value;
+    say('');
+  };
+  $('paper').onchange = () => {
+    state.paper = $('paper').value;
+    say('');
+  };
+  $('guides').onchange = () => {
+    state.guides = $('guides').checked;
+    say('');
+  };
   $('skip').onchange = () => {
     state.skip = $('skip').checked;
+    say('');
     if (pattern) {
       renderSize();
       renderFacts();
     }
   };
+
+  // A finger that lands on a slider to scroll the page moves the slider first, then the browser cancels the touch.
+  for (const slider of document.querySelectorAll('input[type=range]')) {
+    let before = {};
+    slider.addEventListener('pointerdown', () => (before = { value: slider.value, size: state.size }));
+    slider.addEventListener('pointercancel', () => {
+      if (slider.value !== before.value) {
+        slider.value = before.value;
+        slider.dispatchEvent(new Event('input'));
+        state.size = before.size; // an automatic size stays automatic
+      }
+      sliding = false;
+    });
+  }
 
   $('zoom-in').onclick = preview.zoomIn;
   $('zoom-out').onclick = preview.zoomOut;
@@ -555,7 +580,7 @@ function main(ownSource) {
       const patience = new Promise((resolve) => setTimeout(resolve, 5000, 'waiting'));
       const answer = host.downloads || await Promise.race([host.ready, patience]);
       if (answer === 'waiting') return say('Saving isn\u2019t ready yet. Try again in a moment.', true);
-      if (!answer) return say('Files can\u2019t be saved from this view. Open the downloaded copy of this page instead.', true);
+      if (!answer) return say('PDFs can\u2019t be saved from this view. Ask whoever shared this page for the web link or the file version. Download PDF works in both.', true);
       try {
         await answer.save({ filename, data: blob });
       } catch {
@@ -606,6 +631,7 @@ function main(ownSource) {
       for (const key of Object.keys(state)) if (typeof saved.state?.[key] === typeof state[key]) state[key] = saved.state[key];
       if (state.beads !== MATCH && !getPalette(state.beads)) state.beads = MATCH;
       if (!BOARDS[state.board]) state.board = 'mini';
+      for (const c of state.unused[MATCH] || []) c.name = c.name.replace('rey', 'ray'); // names from before 'gray' was spelled this way
     }
     syncControls();
     if (saved?.picture?.dataUrl) {

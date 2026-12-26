@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convertImage } from '../src/convert.js';
 import { colourName, similarBeads, uniqueNames } from '../src/describe.js';
+import { getPalette } from '../src/palettes.js';
 import { buildPatternPdf } from '../src/pdf.js';
 import { fixture, gap, manifest, paint } from './helpers.js';
 
@@ -86,7 +87,7 @@ test('odd pictures and settings do not throw', () => {
 
 test('everyday names', () => {
   const expected = {
-    '#ffffff': 'White', '#000000': 'Black', '#808080': 'Grey', '#c8c8c8': 'Light grey', '#5a5a5a': 'Dark grey', '#faf6ea': 'Ivory',
+    '#ffffff': 'White', '#000000': 'Black', '#808080': 'Gray', '#c8c8c8': 'Light gray', '#5a5a5a': 'Dark gray', '#faf6ea': 'Ivory',
     '#1b2a49': 'Navy', '#05808a': 'Dark teal', '#00a3ab': 'Teal', '#ff0000': 'Red', '#8b0000': 'Dark red', '#ffc0cb': 'Light pink',
     '#ff69b4': 'Bright pink', '#8b5a2b': 'Brown', '#4a2f20': 'Dark brown', '#c9a385': 'Tan', '#f1c9ae': 'Light peach', '#f58220': 'Orange',
     '#ffe000': 'Yellow', '#2f9e44': 'Green', '#1f5f33': 'Dark green', '#a5d532': 'Lime green', '#87ceeb': 'Sky blue', '#1f6fd0': 'Blue',
@@ -102,16 +103,20 @@ test('colours that share a name are told apart in words', () => {
 
 test('the bead named as similar comes in the size of the board', () => {
   const at = (beadSize) => convertImage(paint(40, 40, () => '#c8342f'), { colors: 'image', beadSize }).colors[0].note;
-  assert.equal(at('mini'), 'Similar to Perler Tomato 80-15211, Artkal C Tall Poppy C05');
+  assert.equal(at('mini'), 'Similar to Artkal C Tall Poppy C05'); // Perler Mini has no Tomato
   assert.equal(at('standard'), 'Similar to Perler Tomato 80-15211, Artkal S Tall Poppy S05');
   assert.equal(at(undefined), at('mini'));
-  for (const hex of ['#05808a', '#f28fb8', '#ffe3d3', '#2b1d18', '#e0702c']) assert.doesNotMatch(similarBeads(hex, 'standard'), /Mard|Artkal C/);
+  for (const hex of ['#05808a', '#f28fb8', '#ffe3d3', '#2b1d18', '#e0702c']) assert.doesNotMatch(similarBeads(hex, 'standard'), /Mard|Artkal C|Perler Mini/);
+  for (const { code, name, hex } of getPalette('perler_mini').colors) {
+    assert.ok(similarBeads(hex, 'mini').startsWith(`Similar to Perler Mini ${name} ${code}`), name);
+  }
 });
 
 test('real beads are only mentioned when they are close', () => {
-  assert.match(similarBeads('#05808a'), /^Similar to Perler Teal 80-15218/);
-  assert.match(similarBeads('#c9a385'), /Perler Fawn 80-15205/);
+  assert.match(similarBeads('#05808a', 'standard'), /^Similar to Perler Teal 80-15218/);
+  assert.match(similarBeads('#c9a385', 'standard'), /Perler Fawn 80-15205/);
   assert.equal(similarBeads('#00ffff'), '');
+  assert.equal(similarBeads('#05808a', 'mini'), '');
 });
 
 test('the PDF shows the hint under the colour', () => {

@@ -2,22 +2,22 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const CODES_ONLY = 'This range lists codes without colour names, so glitter, clear or glow beads cannot be told apart and are not left out. Check any code you do not recognise before buying.';
+const CODES_ONLY = 'This range lists codes without color names, so glitter, clear or glow beads cannot be told apart and are not left out. Check any code you do not recognize before buying.';
 
 // [id, brand, name, beadSize, note]
 export const META = [
   ['perler', 'Perler', 'Perler (full range)', 'both',
-    'The colours of full-size (about 5mm) Perler beads. Perler Mini comes in far fewer of them, so check you can buy a colour in your bead size.'],
+    'The colors of full-size (about 5mm) Perler beads. Perler Mini comes in far fewer of them, so check you can buy a color in your bead size.'],
   ['perler_mini', 'Perler', 'Perler Mini', 'mini',
-    'Comes in fewer colours than full-size Perler.'],
+    'Comes in fewer colors than full-size Perler.'],
   ['artkal_c', 'Artkal', 'Artkal C (2.6mm mini, hard)', 'mini',
-    "Artkal's hard 2.6mm beads. Artkal has advertised more colours than are listed here."],
+    "Artkal's hard 2.6mm beads. Artkal has advertised more colors than are listed here."],
   ['artkal_a', 'Artkal', 'Artkal A (2.6mm mini, soft)', 'mini',
-    "Artkal's soft, bendier 2.6mm beads. Artkal has advertised more colours than are listed here."],
+    "Artkal's soft, bendier 2.6mm beads. Artkal has advertised more colors than are listed here."],
   ['artkal_m', 'Artkal', 'Artkal M (mini)', 'mini',
-    `Check the size before buying: the colour list calls these 2.6mm, but an Artkal press release lists the M series as 3mm. ${CODES_ONLY}`],
+    `Check the size before buying: the color list calls these 2.6mm, but an Artkal press release lists the M series as 3mm. ${CODES_ONLY}`],
   ['mard', 'Mard', 'Mard', 'mini',
-    `Sellers list Mard beads in 2.6mm, often as a 221-colour set. This list has extra codes (P, Q, R, T, Y, ZG) beyond that set. ${CODES_ONLY}`],
+    `Sellers list Mard beads in 2.6mm, often as a 221-color set. This list has extra codes (P, Q, R, T, Y, ZG) beyond that set. ${CODES_ONLY}`],
   ['hama_mini', 'Hama', 'Hama Mini', 'mini',
     'Hama gives its Mini bead as 2.5mm, slightly smaller than 2.6mm beads. Check that your pegboard suits them.'],
   ['artkal_s', 'Artkal', 'Artkal S (5mm)', 'standard'],
@@ -26,7 +26,7 @@ export const META = [
   ['hama', 'Hama', 'Hama (standard)', 'standard'],
   ['nabbi', 'Nabbi', 'Nabbi', 'standard'],
   ['yant', 'Yant', 'Yant', 'standard',
-    'Some colours share a name (azure, seacoast), so buy by code.'],
+    'Some colors share a name (azure, seacoast), so buy by code.'],
 ];
 
 // "Pearl" must be the whole name or "Pearlescent": Artkal's "Pink Pearl" is a plain colour.

@@ -13,6 +13,7 @@ test('has every range once, with the right bead size', () => {
     assert.equal(p.beadSize, p.id === 'perler' ? 'both' : ids.indexOf(p.id) < 7 ? 'mini' : 'standard', p.id);
     assert.equal(getPalette(p.id), p);
     assert.ok(p.brand && p.name && p.colors.length >= 20, p.id);
+    assert.doesNotMatch(`${p.name} ${p.note}`, /colour|grey|recognise/i, p.id);
   }
   assert.equal(getPalette('nope'), undefined);
 });

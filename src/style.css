@@ -100,7 +100,6 @@ button, input, select { font: inherit; color: inherit; }
 /* The settings side */
 .panel { padding: 16px 16px 0; background: var(--bg); }
 .block { border: 0; margin: 0 0 24px; padding: 0; }
-.block + .block { margin-top: 0; }
 legend { padding: 0; }
 legend, .title { display: block; font-weight: 700; margin-bottom: 8px; }
 .title:not(:first-child) { margin-top: 14px; }
@@ -121,6 +120,11 @@ legend, .title { display: block; font-weight: 700; margin-bottom: 8px; }
 .drop strong { font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
 .drop:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 .drop.has { min-height: 84px; }
+.with-finger { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .with-finger { display: inline; }
+  .with-mouse { display: none; }
+}
 #file:focus-visible + .drop { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--focus); }
 
 select, input[type='text'], input[type='search'], input[type='number'] {
@@ -173,10 +177,18 @@ summary span { font-weight: 400; color: var(--soft); }
 .over { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: var(--main); color: var(--on-main); font-size: 32px; font-weight: 800; pointer-events: none; }
 noscript { display: block; padding: 16px; }
 
-/* A phone on its side has no height to spare for a pinned preview. */
+/* On a small screen the pinned button would cover "Add your picture", so it waits until there is one. */
+@media (max-width: 859px) {
+  .panel:has(.drop:not(.has)) .save { position: static; }
+}
+@media (max-width: 359px) {
+  .tools { gap: 4px; }
+}
+
+/* A phone on its side has no height to spare for a pinned preview, and needs room beside a zoomed one to scroll the page. */
 @media (max-width: 859px) and (max-height: 480px) {
   html { scroll-padding-top: 12px; }
-  .stage { position: relative; height: 80vh; }
+  .stage { position: relative; height: 60vh; }
 }
 
 @media (min-width: 600px) and (max-width: 859px) {
@@ -202,7 +214,4 @@ noscript { display: block; padding: 16px; }
 }
 @media (min-width: 860px) and (max-width: 1099px) {
   .under { flex-wrap: wrap; }
-}
-@media (prefers-reduced-motion: reduce) {
-  * { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 }

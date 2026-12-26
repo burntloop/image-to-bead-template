@@ -11,9 +11,10 @@ function rgbOf(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function isLight([r, g, b]) {
-  const [x, y, z] = [r, g, b].map((v) => (v / 255) ** 2.2);
-  return 0.2126 * x + 0.7152 * y + 0.0722 * z > 0.179;
+/** Black or white, whichever reads better on this colour. */
+export function inkOn(hex) {
+  const [r, g, b] = rgbOf(hex).map((v) => (v / 255) ** 2.2);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#111' : '#fff';
 }
 
 /** One bead (or an empty peg when hex is null) as a small picture, `size` device pixels wide. */
@@ -32,7 +33,8 @@ function beadSprite(hex, size, label, full) {
     disc(size * 0.19, PEG);
     return canvas;
   }
-  const light = isLight(rgbOf(hex));
+  const ink = inkOn(hex);
+  const light = ink === '#111';
   if (label) {
     ctx.fillStyle = hex;
     ctx.beginPath();
@@ -41,7 +43,7 @@ function beadSprite(hex, size, label, full) {
     ctx.strokeStyle = 'rgba(0,0,0,.22)';
     ctx.lineWidth = Math.max(1, size * 0.03);
     ctx.stroke();
-    ctx.fillStyle = light ? '#111' : '#fff';
+    ctx.fillStyle = ink;
     ctx.font = `600 ${size * (label.length > 1 ? 0.52 : 0.6)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -123,7 +125,7 @@ export function patternPicture(pattern) {
   return { dataUrl: canvas.toDataURL('image/png'), width: canvas.width, height: canvas.height };
 }
 
-export function createPreview(canvas, { onView } = {}) {
+export function createPreview(canvas, { onView }) {
   let pattern = null;
   let boardSize = 50;
   let numbers = false;
@@ -236,7 +238,7 @@ export function createPreview(canvas, { onView } = {}) {
       ctx.lineWidth = line;
       lines();
     }
-    onView?.({ zoom, canZoomIn: zoom < v.maxZoom - 0.01, canZoomOut: zoom > 1.01, readable: v.cell >= NUMBERS_FROM });
+    onView({ canZoomIn: zoom < v.maxZoom - 0.01, canZoomOut: zoom > 1.01, readable: v.cell >= NUMBERS_FROM });
   }
 
   const redraw = () => {

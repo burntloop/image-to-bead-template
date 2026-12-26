@@ -1,16 +1,13 @@
 // Colour maths shared by the pattern engine. Everything works on plain numbers so it runs anywhere.
 
-const LINEAR = new Float32Array(256);
+/** sRGB byte (0..255) to linear light (0..1), as a lookup table for tight loops. */
+export const LINEAR_LUT = new Float32Array(256);
 for (let i = 0; i < 256; i++) {
   const c = i / 255;
-  LINEAR[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  LINEAR_LUT[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
 
-/** sRGB byte (0..255) to linear light (0..1). */
-export const srgbToLinear = (byte) => LINEAR[byte];
-
-/** Lookup table behind srgbToLinear, for tight loops. */
-export const LINEAR_LUT = LINEAR;
+export const srgbToLinear = (byte) => LINEAR_LUT[byte];
 
 /** Linear light (0..1) to an sRGB byte (0..255), clamped. */
 export function linearToSrgb(v) {
@@ -41,7 +38,7 @@ export function linearToOklab(r, g, b, out, o = 0) {
 }
 
 export function rgbToOklab(r, g, b) {
-  return linearToOklab(LINEAR[r], LINEAR[g], LINEAR[b], [0, 0, 0]);
+  return linearToOklab(LINEAR_LUT[r], LINEAR_LUT[g], LINEAR_LUT[b], [0, 0, 0]);
 }
 
 /** OKLab back to linear light RGB (may fall outside 0..1). */
