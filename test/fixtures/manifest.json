@@ -1,0 +1,297 @@
+{
+  "generator": "scripts/make-fixtures.mjs",
+  "spriteColors": {
+    "k": "#1c1a24",
+    "r": "#c8342f",
+    "w": "#f8f8f0",
+    "g": "#5fae4e",
+    "d": "#3d7a39",
+    "c": "#f2dc9b",
+    "o": "#e8862a",
+    "p": "#f08fa8"
+  },
+  "spriteRows": [
+    ".........kkkkkk.........",
+    "......kkkrrrrrrkkk......",
+    ".....krrrrrrrrrrrrk.....",
+    "...kkrrrrrrrrrrrwwrkk...",
+    "...krwwwrrrrrrrwwwwrk...",
+    "..krrwwwrrrrrrrrwwrrrk..",
+    ".krrrwwwrrrrrrrrrrrrrrk.",
+    ".krrrwwwrrrrrrrrrrrwwrk.",
+    "krrrrrrrrrrwwrrrrrrwwrrk",
+    "krrrrrrrrrrwwrrrrrrwwrrk",
+    "krrrrrrrrrrrrrrrrrrrrrrk",
+    "kkkkkkkkkkkkkkkkkkkkkkkk",
+    "......kggggggggggk......",
+    ".....kggggggggggggk.....",
+    "....kggwkggggggwkgdk....",
+    "...kgggkkggggggkkgddk...",
+    "...kgggkkggggggkkgddk...",
+    "...kggggggggggggggddk...",
+    "...kgppgggkggkgggppdk...",
+    "...kgggggcckkccgggddk...",
+    "...kggggccccccccggddk...",
+    "...kgggccccccccccgddk...",
+    "....kggccccccccccgdk....",
+    ".....kgccccccccccgk.....",
+    ".....koooccccccoook.....",
+    "...kkooooooccooooookk...",
+    "...kooooookkkkooooook...",
+    "....kkkkkk....kkkkkk...."
+  ],
+  "fixtures": [
+    {
+      "file": "sprite-1x.png",
+      "description": "Pixel sprite at native size, transparent background",
+      "expect": {
+        "kind": "pixel-art",
+        "grid": {
+          "width": 24,
+          "height": 28
+        },
+        "colorCount": 8,
+        "notes": "With default size the pattern is 24x28, one bead per art pixel. spriteRows/spriteColors in this manifest give the exact cells (\".\" = empty peg). Eye highlights and cheeks survive."
+      }
+    },
+    {
+      "file": "sprite-13x.png",
+      "description": "Same sprite upscaled 13x nearest-neighbour, transparent",
+      "expect": {
+        "kind": "pixel-art",
+        "grid": {
+          "width": 24,
+          "height": 28
+        },
+        "colorCount": 8,
+        "notes": "With default size the pattern is 24x28, one bead per art pixel. spriteRows/spriteColors in this manifest give the exact cells (\".\" = empty peg). Eye highlights and cheeks survive."
+      }
+    },
+    {
+      "file": "sprite-7.4x.png",
+      "description": "Same sprite upscaled by a non-integer 7.4x, transparent",
+      "expect": {
+        "kind": "pixel-art",
+        "grid": {
+          "width": 24,
+          "height": 28
+        },
+        "colorCount": 8,
+        "notes": "With default size the pattern is 24x28, one bead per art pixel. spriteRows/spriteColors in this manifest give the exact cells (\".\" = empty peg). Eye highlights and cheeks survive."
+      }
+    },
+    {
+      "file": "sprite-bg-q75.jpg",
+      "description": "Sprite at 9x on a flat blue background, off-grid crop, JPEG quality 75",
+      "expect": {
+        "kind": "pixel-art",
+        "grid": {
+          "width": 24,
+          "height": 28
+        },
+        "colorCount": 8,
+        "notes": "Flat blue background is removed; pattern is 24x28 with the same cells as spriteRows despite JPEG noise and the off-grid crop.",
+        "background": "#8fc7e8",
+        "backgroundRemoved": true,
+        "sourceScale": 9,
+        "sourceOffset": {
+          "x": 31,
+          "y": 17
+        }
+      }
+    },
+    {
+      "file": "sprite-bg-q75.decoded.png",
+      "description": "Chromium-decoded pixels of sprite-bg-q75.jpg, so Node tests can read the JPEG artefacts",
+      "expect": {
+        "kind": "pixel-art",
+        "grid": {
+          "width": 24,
+          "height": 28
+        },
+        "colorCount": 8,
+        "notes": "Flat blue background is removed; pattern is 24x28 with the same cells as spriteRows despite JPEG noise and the off-grid crop.",
+        "background": "#8fc7e8",
+        "backgroundRemoved": true,
+        "sourceScale": 9,
+        "sourceOffset": {
+          "x": 31,
+          "y": 17
+        }
+      }
+    },
+    {
+      "file": "cartoon-white.png",
+      "description": "Smooth anti-aliased cartoon cub, on white",
+      "expect": {
+        "kind": "graphic",
+        "features": {
+          "outline": "#2b1d18",
+          "body": "#e0702c",
+          "belly": "#ffffff",
+          "mouth": "#d8202a",
+          "eyeHighlight": "#ffffff",
+          "muzzle": "#fbe6c4",
+          "feet": "#7a3b22"
+        },
+        "notes": "Dark outline stays connected; small red mouth and white eye highlights survive; white belly is filled with white beads, not empty.",
+        "hasTransparency": false,
+        "background": "#ffffff",
+        "backgroundRemoved": true
+      }
+    },
+    {
+      "file": "cartoon-transparent.png",
+      "description": "Smooth anti-aliased cartoon cub, transparent background",
+      "expect": {
+        "kind": "graphic",
+        "features": {
+          "outline": "#2b1d18",
+          "body": "#e0702c",
+          "belly": "#ffffff",
+          "mouth": "#d8202a",
+          "eyeHighlight": "#ffffff",
+          "muzzle": "#fbe6c4",
+          "feet": "#7a3b22"
+        },
+        "notes": "Dark outline stays connected; small red mouth and white eye highlights survive; white belly is filled with white beads, not empty.",
+        "hasTransparency": true,
+        "background": null,
+        "backgroundRemoved": false
+      }
+    },
+    {
+      "file": "cartoon-white.webp",
+      "description": "The white-background cartoon as lossy WebP",
+      "expect": {
+        "kind": "graphic",
+        "features": {
+          "outline": "#2b1d18",
+          "body": "#e0702c",
+          "belly": "#ffffff",
+          "mouth": "#d8202a",
+          "eyeHighlight": "#ffffff",
+          "muzzle": "#fbe6c4",
+          "feet": "#7a3b22"
+        },
+        "notes": "Dark outline stays connected; small red mouth and white eye highlights survive; white belly is filled with white beads, not empty.",
+        "hasTransparency": false,
+        "background": "#ffffff",
+        "backgroundRemoved": true
+      }
+    },
+    {
+      "file": "photo-scene.jpg",
+      "description": "Photo-like landscape with gradients, texture and noise, 1200x800",
+      "expect": {
+        "kind": "photo",
+        "background": null,
+        "backgroundRemoved": false,
+        "pixelGrid": null,
+        "aspect": 1.5,
+        "notes": "Nothing removed or trimmed; pattern keeps 3:2 and uses no more than maxColors."
+      }
+    },
+    {
+      "file": "icon-thin-line.png",
+      "description": "Thin black line icon (9px stroke on 512px) on white",
+      "expect": {
+        "kind": "graphic",
+        "background": "#ffffff",
+        "backgroundRemoved": true,
+        "maxBeadColors": 2,
+        "notes": "Lines stay visible and connected at about 50 beads; interior white may be empty or white, but the outline must not vanish."
+      }
+    },
+    {
+      "file": "logo-two-greys.png",
+      "description": "Rounded badge split into greys #8a8a8a and #8d8d8d with navy lettering",
+      "expect": {
+        "kind": "graphic",
+        "background": "#ffffff",
+        "backgroundRemoved": true,
+        "mergedGreys": [
+          "#8a8a8a",
+          "#8d8d8d"
+        ],
+        "maxBeadColors": 3,
+        "notes": "Both greys map to one bead colour; the word BEAD stays readable."
+      }
+    },
+    {
+      "file": "soft-glow.png",
+      "description": "Solid blue disc with a semi-transparent yellow glow and black drop shadow",
+      "expect": {
+        "hasTransparency": true,
+        "solidColor": "#3e78d6",
+        "notes": "Faint alpha becomes empty pegs, with no dark or white fringe ring; disc stays one solid colour."
+      }
+    },
+    {
+      "file": "exif-orientation-6.jpg",
+      "description": "JPEG stored sideways (600x400) with EXIF orientation 6",
+      "expect": {
+        "storedSize": {
+          "width": 600,
+          "height": 400
+        },
+        "displaySize": {
+          "width": 400,
+          "height": 600
+        },
+        "notes": "Upright: red arrow head at top pointing up, blue stem below, green square bottom-left. Pattern is taller than wide."
+      }
+    },
+    {
+      "file": "edge-1x1.png",
+      "description": "Single red pixel",
+      "expect": {
+        "noThrow": true,
+        "minSize": {
+          "width": 1,
+          "height": 1
+        }
+      }
+    },
+    {
+      "file": "edge-transparent.png",
+      "description": "Fully transparent 64x64",
+      "expect": {
+        "noThrow": true,
+        "totalBeads": 0,
+        "hasTransparency": true
+      }
+    },
+    {
+      "file": "edge-single-colour.png",
+      "description": "Solid #2e8b57 64x64",
+      "expect": {
+        "noThrow": true,
+        "notes": "At most one bead colour. With background \"keep\" every peg is filled; \"auto\" must not throw whether it keeps or removes the flat fill."
+      }
+    },
+    {
+      "file": "edge-strip-2000x20.png",
+      "description": "Extreme aspect ratio: ten 200px colour bands",
+      "expect": {
+        "noThrow": true,
+        "aspect": 100,
+        "maxSize": 400,
+        "minSize": {
+          "width": 1,
+          "height": 1
+        },
+        "notes": "Output at least 1 bead high and at most 400 wide; bands stay in order."
+      }
+    },
+    {
+      "file": "viewbox-only.svg",
+      "description": "Sailboat SVG with a viewBox (120x80) and no width or height",
+      "expect": {
+        "aspect": 1.5,
+        "hasTransparency": true,
+        "notes": "Loads at a usable resolution with 3:2 aspect; red and yellow sails, brown hull, blue wave."
+      }
+    }
+  ]
+}

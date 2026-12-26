@@ -1,0 +1,19 @@
+{
+  "name": "bead-pattern-maker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turn any image into a printable fuse-bead pattern PDF for 50x50 mini and 29x29 standard pegboards",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.js",
+    "test:e2e": "node test/e2e.cjs",
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "palettes": "node scripts/build-palettes.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fast-png": "8.0.0",
+    "jspdf": "4.2.1"
+  }
+}

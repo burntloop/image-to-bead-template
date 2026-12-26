@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bead Pattern Maker</title>
+<meta name="claude:search" content="Turns any picture into a fuse bead (Perler, Hama, Artkal or other melty bead) pattern. Drop in an image, see it as beads on a pegboard, adjust the size and colors, and download a printable PDF with a color list and one numbered page per board. Works with mini 50x50 and standard 29x29 pegboards.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>/* STYLE */</style>
+</head>
+<body>
+<main id="app">
+  <section class="field" aria-label="Pattern preview">
+    <h1>Bead Pattern Maker</h1>
+    <div class="stage">
+      <canvas id="preview" tabindex="0" role="img" aria-label="Your pattern as beads"></canvas>
+      <p id="busy" class="busy" hidden>Working out the beads</p>
+      <p id="blank" class="busy" hidden></p>
+    </div>
+    <div class="under">
+      <figure class="original">
+        <canvas id="original" aria-label="Your picture" role="img"></canvas>
+        <figcaption>Original</figcaption>
+      </figure>
+      <p id="facts" class="facts" aria-live="polite"></p>
+      <div class="tools" role="group" aria-label="Preview">
+        <button type="button" id="zoom-out" class="round" aria-label="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12"/></svg></button>
+        <button type="button" id="zoom-in" class="round" aria-label="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M10 4v12"/></svg></button>
+        <button type="button" id="zoom-fit" class="pill">Fit</button>
+        <label class="pill toggle"><input type="checkbox" id="numbers"><span>Numbers</span></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Pattern settings">
+    <div class="block">
+      <input type="file" id="file" class="sr" accept="image/*,.svg,.heic,.heif" aria-describedby="drop-hint">
+      <label for="file" class="drop" id="drop">
+        <strong id="drop-title">Add your picture</strong>
+        <span id="drop-hint">Drop it here, click to choose, or paste it</span>
+      </label>
+      <p id="picture-error" class="error" role="alert" hidden></p>
+    </div>
+
+    <fieldset class="block">
+      <legend>Pegboard</legend>
+      <div class="pick" id="board">
+        <label><input type="radio" name="board" value="mini"><span><b>Mini</b> 50 x 50</span></label>
+        <label><input type="radio" name="board" value="standard"><span><b>Standard</b> 29 x 29</span></label>
+      </div>
+    </fieldset>
+
+    <div class="block">
+      <label class="title" for="beads">Bead colors</label>
+      <select id="beads"></select>
+      <p id="beads-note" class="note"></p>
+      <details id="owned" class="owned">
+        <summary>My colors <span id="owned-count"></span></summary>
+        <p class="note">Tick the colors you have. Only those are used, and this browser remembers them.</p>
+        <label class="sr" for="owned-search">Search colors by name or code</label>
+        <input type="search" id="owned-search" placeholder="Search name or code" autocomplete="off">
+        <div class="row">
+          <button type="button" id="owned-all" class="pill">Tick all</button>
+          <button type="button" id="owned-none" class="pill">Untick all</button>
+        </div>
+        <div id="owned-list" class="owned-list" role="group" aria-label="Colors you have"></div>
+      </details>
+    </div>
+
+    <div class="block">
+      <div class="title-row">
+        <label class="title" for="width">Width in beads</label>
+        <input type="number" id="width" inputmode="numeric" min="4" max="400" step="1">
+      </div>
+      <input type="range" id="width-slider" min="4" max="200" step="1" aria-label="Width in beads">
+      <div class="row" id="sizes" role="group" aria-label="Quick sizes"></div>
+      <p id="size-text" class="note"></p>
+    </div>
+
+    <div class="block">
+      <div class="title-row">
+        <label class="title" for="colours">Most colors to use</label>
+        <output id="colours-out" for="colours"></output>
+      </div>
+      <input type="range" id="colours" min="2" max="60" step="1">
+    </div>
+
+    <div class="block pair">
+      <div>
+        <label class="title" for="background">Background</label>
+        <select id="background">
+          <option value="auto">Remove if plain</option>
+          <option value="remove">Always remove</option>
+          <option value="keep">Keep</option>
+        </select>
+      </div>
+      <div>
+        <label class="title" for="sampling">Style</label>
+        <select id="sampling">
+          <option value="auto">Automatic</option>
+          <option value="crisp">Crisp, for drawings</option>
+          <option value="smooth">Smooth, for photos</option>
+        </select>
+      </div>
+      <p id="background-gone" class="note gone" hidden><span id="background-text"></span> <button type="button" id="background-keep" class="pill">Keep it</button></p>
+    </div>
+
+    <details class="block" id="fine">
+      <summary>Fine-tune</summary>
+      <div id="sliders"></div>
+      <label class="check"><input type="checkbox" id="dither"><span>Mix colors for shading <small>Speckled beads that blend from a distance</small></span></label>
+      <label class="check"><input type="checkbox" id="trim"><span>Crop empty edges <small>So your subject fills the size you asked for</small></span></label>
+      <button type="button" id="reset" class="pill">Reset fine-tuning</button>
+    </details>
+
+    <div class="block">
+      <h2 id="list-title">Colors</h2>
+      <p class="note" id="list-hint">Press a number to find its beads in the preview.</p>
+      <ol id="colour-list" class="colours"></ol>
+      <div id="unused" hidden>
+        <h3>Not using</h3>
+        <ul id="unused-list" class="unused"></ul>
+      </div>
+    </div>
+
+    <div class="block">
+      <h2>PDF</h2>
+      <label class="title" for="title">Title</label>
+      <input type="text" id="title" maxlength="120" autocomplete="off">
+      <label class="title" for="paper">Paper</label>
+      <select id="paper">
+        <option value="letter">Letter</option>
+        <option value="a4">A4</option>
+      </select>
+      <label class="check"><input type="checkbox" id="skip"><span>Leave out blank boards</span></label>
+      <label class="check"><input type="checkbox" id="guides"><span>Thicker line every 10 pegs</span></label>
+    </div>
+
+    <div class="save">
+      <button type="button" id="download" class="go" disabled>Download PDF</button>
+      <p id="save-note" role="status"></p>
+    </div>
+  </section>
+</main>
+<div id="over" class="over" hidden><p>Drop your picture</p></div>
+<noscript>This page needs JavaScript to turn your picture into a pattern.</noscript>
+<script>/* SCRIPT */</script>
+</body>
+</html>
