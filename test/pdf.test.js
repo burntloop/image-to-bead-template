@@ -200,6 +200,43 @@ test('numbers use whichever of black and white contrasts more', () => {
   assert.equal(colorOf('X'), '#c8c8c8');
 });
 
+test('picked colours print as usual and the others as pale beads without a number', () => {
+  const pattern = stripes(55, 82, 8);
+  ['#ffffff', '#000000', '#fbf0d0', '#d3d4d6', '#ff0000', '#101040', '#f0f0f0', '#202020'].forEach((hex, i) => { pattern.colors[i].hex = hex; });
+  const build = (picked) => readPdf(buildPatternPdf({ pattern, title: 'Some', boardId: 'mini', brand: 'B', picked })).pages;
+  const [normal, some] = [build(undefined), build([4, 0, 1])];
+  assert.equal(some.length, normal.length);
+  const same = normal.length - layoutBoards(pattern, 'mini').boards.length;
+  assert.deepEqual(some.slice(0, same), normal.slice(0, same), 'cover, board map and colour list');
+  for (let i = same; i < some.length; i++) {
+    const [line] = some[i].texts.filter((t) => t.text.startsWith('Showing'));
+    assert.equal(line.text, 'Showing colors 1, 2, 5. Others are faded.');
+    assert.ok(line.y > 40 && line.y < 75);
+    assert.deepEqual(some[i].texts.filter((t) => t !== line), normal[i].texts.filter((t) => !['3', '4', '6', '7', '8'].includes(t.text)));
+    assert.equal(some[i].fills.length, normal[i].fills.length);
+    some[i].fills.forEach((fill, k) => {
+      const before = normal[i].fills[k];
+      const picked = ['#ffffff', '#000000', '#ff0000'].some((hex) => isColor(before.color, hex));
+      if (picked) assert.deepEqual(fill, before);
+      else assert.ok(Math.min(...fill.color) > 0.84 && Math.max(...fill.color) < 0.98, `${before.color} became ${fill.color}`);
+    });
+  }
+});
+
+test('a long list of picked colours is shortened to one line', () => {
+  const pattern = stripes(60, 60, 60);
+  const line = (picked) => {
+    const { pages } = readPdf(buildPatternPdf({ pattern, title: 'x', boardId: 'mini', picked, guides: true }));
+    assertInsidePages(pages, [612, 792]);
+    const { text, size } = pages.at(-1).texts.find((t) => t.text.startsWith('Showing'));
+    assert.ok(widthOf(text, size) <= 532);
+    return text;
+  };
+  assert.equal(line([6]), 'Showing color 7. Others are faded.');
+  const [, listed, more] = /^Showing colors (1, 2, 3, .*) and (\d+) more\. Others are faded\.$/.exec(line([...pattern.colors.keys()].slice(0, 59)));
+  assert.equal(listed.split(', ').length + Number(more), 59);
+});
+
 test('blank boards are skipped and marked, or printed on request', () => {
   const pattern = makePattern(150, 50, 1, (x) => (x >= 50 && x < 100 ? -1 : 0));
   const build = (skipEmptyBoards) => readPdf(buildPatternPdf({ pattern, title: 'Gap', boardId: 'mini', skipEmptyBoards })).pages;

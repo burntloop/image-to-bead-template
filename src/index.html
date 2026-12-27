@@ -20,6 +20,11 @@
       <p id="busy" class="busy" hidden>Working out the beads</p>
       <p id="blank" class="busy" hidden></p>
     </div>
+    <div class="show" id="show" role="group" aria-labelledby="show-label">
+      <span id="show-label">Show only</span>
+      <div id="show-list" class="show-list"></div>
+      <button type="button" id="show-all" class="pill">Show all</button>
+    </div>
     <div class="under">
       <figure class="original">
         <canvas id="original" aria-label="Your picture" role="img"></canvas>
@@ -120,7 +125,7 @@
 
     <div class="block">
       <h2 id="list-title">Colors</h2>
-      <p class="note" id="list-hint">Press a number to find its beads in the preview.</p>
+      <p class="note" id="list-hint">Press numbers to show only those colors in the preview. The row under the preview does the same.</p>
       <ol id="colour-list" class="colours"></ol>
       <div id="unused" hidden>
         <h3>Not using</h3>
@@ -139,6 +144,7 @@
       </select>
       <label class="check"><input type="checkbox" id="skip"><span>Leave out blank boards</span></label>
       <label class="check"><input type="checkbox" id="guides"><span>Thicker line every 10 pegs</span></label>
+      <label class="check" id="fade-row" hidden><input type="checkbox" id="fade"><span>Fade the other colors <small>Only the colors you picked keep their numbers</small></span></label>
     </div>
 
     <div class="save">

@@ -429,6 +429,7 @@ test('works without a background worker', async (page) => {
 test('claude.ai: saves through the host, survives a decline and a reload', async (page) => {
   await upload(page, fixture('sprite-13x.png'), 'Sprite 13x');
   await change(page, () => page.fill('#width', '30'));
+  await page.click('#show-list .swatch:nth-child(3)');
   await page.click('#download');
   await page.waitForFunction(() => /Saved sprite-13x-mini\.pdf/.test(document.getElementById('save-note').textContent));
   assert.deepEqual(await page.evaluate(() => window.saved), [{ filename: 'sprite-13x-mini.pdf', type: 'application/pdf', big: true }]);
@@ -441,6 +442,19 @@ test('claude.ai: saves through the host, survives a decline and a reload', async
   await page.waitForFunction(() => document.getElementById('title').value === 'Sprite 13x');
   await settled(page);
   assert.deepEqual(await readUi(page), before);
+  assert.equal(await page.getAttribute('#show-list .swatch:nth-child(3)', 'aria-pressed'), 'true');
+  // A page saved before colors could be picked.
+  await page.evaluate(() => {
+    const old = JSON.parse(sessionStorage.getItem('hot'));
+    delete old.state.picked;
+    delete old.state.fade;
+    sessionStorage.setItem('hot', JSON.stringify(old));
+  });
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('title').value === 'Sprite 13x');
+  await settled(page);
+  assert.deepEqual(await readUi(page), before);
+  assert.equal(await page.locator('#show-list [aria-pressed=true]').count(), 0);
 }, {
   init: () => {
     window.saved = [];
@@ -481,6 +495,180 @@ test('fits a small phone; preview zoom, numbers and highlight respond', async (p
   await page.evaluate(() => scrollTo(0, 0));
   await page.waitForTimeout(100);
   assert.ok(!(await shot()).equals(plain));
+});
+
+/** Which colours are on, by number, after checking that both sets of buttons agree. */
+async function shown(page) {
+  const [row, list] = await page.evaluate(() => ['#show-list', '#colour-list'].map((id) => [...document.querySelectorAll(`${id} .swatch`)]
+    .filter((s) => s.getAttribute('aria-pressed') === 'true').map((s) => +s.textContent)));
+  assert.deepEqual(row, list);
+  assert.equal(await page.isVisible('#show-all'), row.length > 0);
+  return row;
+}
+
+/** The two most common colours in a small square around each of these places (0 to 1) in the preview. */
+const beadColors = (page, places) => page.evaluate((all) => {
+  const canvas = document.getElementById('preview');
+  const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
+  const ctx = copy.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, 0, 0);
+  return all.map(([x, y]) => {
+    const { data } = ctx.getImageData(canvas.width * x - 20, canvas.height * y - 20, 40, 40);
+    const counts = {};
+    for (let i = 0; i < data.length; i += 4) counts[data.slice(i, i + 3)] = (counts[data.slice(i, i + 3)] || 0) + 1;
+    return Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 2).map((c) => c.split(',').map(Number));
+  });
+}, places);
+
+test('Show only: any number of colors, from the row or the list, without moving the preview', async (page) => {
+  await upload(page, fixture('cartoon-white.png'), 'Cartoon white');
+  const { colors } = await readUi(page);
+  const names = await page.$$eval('#show-list .swatch', (all) => all.map((s) => s.getAttribute('aria-label')));
+  assert.deepEqual(names, colors.map((c, i) => `${i + 1}, ${c.name}`));
+  assert.deepEqual(await shown(page), []);
+  const shot = async () => {
+    await page.mouse.move(5, 5);
+    await page.waitForTimeout(100);
+    return page.locator('#preview').screenshot();
+  };
+  await page.click('#zoom-in');
+  await page.click('#zoom-in');
+  const plain = await shot();
+  await page.click('#show-list .swatch:nth-child(2)');
+  assert.deepEqual(await shown(page), [2]);
+  const two = await shot();
+  assert.ok(!two.equals(plain));
+  await page.click('#colour-list li:nth-child(4) .swatch');
+  assert.deepEqual(await shown(page), [2, 4]);
+  assert.ok(!(await shot()).equals(two));
+  await page.click('#show-list .swatch:nth-child(4)');
+  assert.ok((await shot()).equals(two), 'the same view, however colors are picked');
+  await page.click('#show-all');
+  assert.deepEqual(await shown(page), []);
+  assert.ok((await shot()).equals(plain), 'same zoom and place as before');
+});
+
+test('Show only: unpicked beads fade, picked ones keep their color', async (page) => {
+  const flat = await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 1000 });
+    const ctx = c.getContext('2d');
+    for (const [i, fill] of ['#ffffff', '#000000', '#e02020', '#d3d4d6'].entries()) {
+      ctx.fillStyle = fill;
+      ctx.fillRect((i % 2) * 500, i > 1 ? 500 : 0, 500, 500);
+    }
+    return c.toDataURL().split(',')[1];
+  });
+  await upload(page, { name: 'four.png', mimeType: 'image/png', buffer: Buffer.from(flat, 'base64') }, 'Four');
+  await change(page, () => page.selectOption('#background', 'keep'));
+  await change(page, () => page.fill('#width', '100'));
+  const spots = [[0.42, 0.3], [0.58, 0.3], [0.42, 0.7], [0.58, 0.7]];
+  const before = await beadColors(page, spots);
+  const { colors } = await readUi(page);
+  for (let i = 0; i < colors.length; i++) {
+    await page.click(`#show-list .swatch:nth-child(${i + 1})`);
+    await page.waitForTimeout(100);
+    const after = await beadColors(page, spots);
+    const faded = after.filter(([c], k) => String(c) !== String(before[k][0]));
+    assert.equal(faded.length, 3, `${colors[i].name}: ${after.join(' | ')}`);
+    // Small dots with board around them, so that they cannot pass for picked beads of a similar colour.
+    for (const [board, dot] of faded) {
+      assert.deepEqual(board, [237, 237, 235]);
+      assert.ok(Math.min(...dot) > 170 && Math.max(...dot) < 225, String(dot));
+    }
+    await page.click('#show-all');
+  }
+});
+
+test('Show only: picks survive a new size or board, not a new picture or bead range', async (page) => {
+  await upload(page, fixture('sprite-13x.png'), 'Sprite 13x');
+  const pressed = () => page.$$eval('#show-list [aria-pressed=true]', (all) => all.map((s) => s.style.background));
+  await page.click('#show-list .swatch:nth-child(3)');
+  await page.click('#show-list .swatch:nth-child(5)');
+  const picks = (await pressed()).sort();
+  for (const act of [
+    () => page.click('text=2 boards wide'),
+    () => page.check('[name=board][value=standard]'),
+    () => page.fill('#title', 'Other'),
+    () => page.click('text=1 bead per pixel'),
+  ]) {
+    await change(page, act);
+    assert.deepEqual((await pressed()).sort(), picks);
+    assert.equal((await shown(page)).length, 2);
+  }
+  // On a photo the colors themselves shift a little with the size.
+  await upload(page, fixture('photo-scene.jpg'), 'Photo scene');
+  await change(page, () => page.check('[name=board][value=mini]'));
+  const rgb = (all) => all.map((s) => s.match(/\d+/g).map(Number)).sort((a, b) => a[0] - b[0]);
+  await page.click('#show-list .swatch:nth-child(1)');
+  await page.click('#show-list .swatch:nth-child(2)');
+  await page.check('#fade');
+  const first = rgb(await pressed());
+  for (const act of [() => page.check('[name=board][value=mini52]'), () => page.fill('#width', '60'), () => page.check('[name=board][value=mini]'), () => page.click('text=Fit 1 board')]) {
+    await change(page, act);
+    const now = rgb(await pressed());
+    assert.equal(now.length, 2);
+    now.forEach((c, i) => c.forEach((v, k) => assert.ok(Math.abs(v - first[i][k]) < 20, `${first} became ${now}`)));
+    assert.ok(await page.isChecked('#fade'));
+  }
+  assert.deepEqual(rgb(await pressed()), first);
+  await page.click('#colour-list li:nth-child(2) .drop-colour');
+  await page.waitForTimeout(500);
+  await settled(page);
+  assert.equal((await shown(page)).length, 1, 'a color not to use is not replaced by its neighbor');
+  await change(page, () => page.selectOption('#beads', 'perler'));
+  assert.deepEqual(await shown(page), []);
+  await page.click('#show-list .swatch:nth-child(1)');
+  await upload(page, fixture('cartoon-white.png'), 'Cartoon white');
+  assert.deepEqual(await shown(page), []);
+});
+
+test('Fade the other colors: only on request, and only while some are picked', async (page) => {
+  const ui = await readUi(page);
+  assert.ok(await page.isHidden('#fade'));
+  await page.click('#show-list .swatch:nth-child(2)');
+  await page.click('#show-list .swatch:nth-child(5)');
+  assert.equal(await page.isChecked('#fade'), false);
+  let file = await download(page);
+  assert.equal(path.basename(file), 'toucan-mini.pdf');
+  checkPdf(file, ui, { boardLabel: 'Mini (50x50)', title: 'Toucan' });
+  await page.check('#fade');
+  assert.equal(await page.textContent('#save-note'), '');
+  file = await download(page);
+  assert.equal(path.basename(file), 'toucan-mini-some-colors.pdf');
+  if (hasPdfText) {
+    const text = spawnSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' }).stdout;
+    assert.match(text, /Showing colors 2, 5\. Others are faded\./);
+    const grid = text.split('\f').find((p) => /^\s*Board: /.test(p)).split('\n').filter((l) => /^[\sX\d]+$/.test(l)).join(' ').match(/\d+/g);
+    assert.deepEqual([2, 5].map((n) => grid.filter((g) => +g === n).length), [ui.colors[1].count, ui.colors[4].count]);
+    assert.equal(grid.length, ui.colors[1].count + ui.colors[4].count);
+  }
+  await page.click('#show-all');
+  assert.ok(await page.isHidden('#fade'));
+  await page.click('#show-list .swatch:nth-child(1)');
+  assert.equal(await page.isChecked('#fade'), false, 'has to be asked for again');
+});
+
+test('Show all from the keyboard leaves the focus on a color in view', async (page) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await upload(page, fixture('photo-scene.jpg'), 'Photo scene');
+  await change(page, () => page.fill('#colours', '60'));
+  const press = async () => {
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    return page.evaluate(() => {
+      const [row, now] = [document.getElementById('show-list'), document.activeElement].map((n) => n.getBoundingClientRect());
+      return [document.activeElement.textContent, document.activeElement.className, now.left >= row.left && now.right <= row.right];
+    });
+  };
+  await page.click('#show-list .swatch:last-child');
+  const [number, ...rest] = await press();
+  assert.deepEqual(rest, ['swatch', true]);
+  assert.ok(+number > 5);
+  await page.evaluate(() => (document.getElementById('show-list').scrollLeft = 0));
+  await page.click('#show-list .swatch:first-child');
+  await page.focus('#show-list .swatch:last-child');
+  await page.evaluate(() => (document.getElementById('show-list').scrollLeft = 0));
+  assert.deepEqual(await press(), ['1', 'swatch', true]);
 });
 
 const PHONE = { viewport: { width: 375, height: 553 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
@@ -541,6 +729,40 @@ test('phone: adding a picture comes first, then Download stays in reach', async 
   await upload(page, fixture('sprite-13x.png'), 'Sprite 13x');
   await page.evaluate(() => scrollTo(0, 0));
   assert.ok(await reachable('download'));
+}, { context: PHONE });
+
+test('phone: a long row of colors scrolls by itself and shows that there is more', async (page) => {
+  await upload(page, fixture('photo-scene.jpg'), 'Photo scene');
+  await change(page, () => page.fill('#colours', '60'));
+  const row = () => page.evaluate(() => {
+    const list = document.getElementById('show-list');
+    return { left: list.scrollLeft, height: list.offsetHeight, classes: list.className, page: [scrollX, scrollY], wide: document.documentElement.scrollWidth };
+  });
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 553 });
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.check('#numbers'); // zoomed in
+    const start = await row();
+    assert.match(start.classes, /after/);
+    assert.ok(start.height <= 64);
+    assert.ok(start.wide <= width);
+    const box = await page.locator('#show-list .swatch').first().boundingBox();
+    assert.ok(box.width >= 44 && box.height >= 44 && box.y + box.height < 553);
+    await swipe(page, width - 40, box.y + 22, -200, 0);
+    const moved = await row();
+    assert.ok(moved.left > 100, `scrolled by ${moved.left}`);
+    assert.match(moved.classes, /before/);
+    assert.deepEqual(moved.page, start.page);
+    const [number, x] = await page.evaluate(() => [...document.querySelectorAll('#show-list .swatch')]
+      .map((s) => [+s.textContent, s.getBoundingClientRect().left + 22]).find(([, middle]) => middle > innerWidth * 0.55));
+    await page.touchscreen.tap(x, box.y + 22);
+    assert.deepEqual(await shown(page), [number]);
+    assert.equal((await row()).left, moved.left, 'stays where it was');
+    assert.ok(await page.isChecked('#numbers'));
+    await page.tap('#show-all');
+    await page.uncheck('#numbers');
+    await page.evaluate(() => (document.getElementById('show-list').scrollLeft = 0));
+  }
 }, { context: PHONE });
 
 test('phone on its side: the page still scrolls below a zoomed preview', async (page) => {

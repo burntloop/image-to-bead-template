@@ -28,7 +28,7 @@ Pale mint d3f1e0; Mint green 9de0bf 98ffc0; Dark mint green 6cc8ad; Sea green 3f
 Pale green cfecc5; Dark green 1f5f33 006400; Very dark green 17381f; Grass green 5fae3a; Lime green a5d532 a9cf52; Pale lime ddeea0; Yellow-green c3cf2f; Leaf green 6c8f35; Moss green 6f7f46;
 Dark moss green 47522c; Sage green 9db08e; Dark sage green 6c8064; Pale sage green c8d3bd; Forest green 305545; Grayish green 7d9384; Dark grayish green 44564b`;
 
-const toLab = (hex) => {
+export const toLab = (hex) => {
   const { r, g, b } = hexToRgb(hex);
   return linearToCielab(srgbToLinear(r), srgbToLinear(g), srgbToLinear(b));
 };

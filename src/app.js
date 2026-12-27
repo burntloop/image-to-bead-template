@@ -1,4 +1,6 @@
 import { BOARDS, layoutBoards } from './boards.js';
+import { ciede2000 } from './color.js';
+import { toLab } from './describe.js';
 import { createEngine, serveAsWorker } from './engine.js';
 import { loadImage, PictureError } from './load-image.js';
 import { PALETTES, getPalette } from './palettes.js';
@@ -20,6 +22,7 @@ function main(ownSource) {
     ['contrast', 'Contrast', -100, 100],
     ['saturation', 'Color strength', -100, 100],
   ];
+  const SAME_COLOUR = 8; // CIEDE2000; about as close as two colours of one pattern get
   const KEPT_IMAGE = 1.5e6; // longest data URL worth carrying over a page reload
 
   const state = {
@@ -35,6 +38,8 @@ function main(ownSource) {
     paper: 'letter',
     skip: true,
     guides: false,
+    picked: [], // codes of the colours to show; none = all
+    fade: false, // the others, in the PDF
   };
   let picture = null; // { width, height, data, blank }
   let kept = null; // { name, dataUrl } of the user's own picture
@@ -220,21 +225,53 @@ function main(ownSource) {
     $('sizes').children[focus]?.focus();
   }
 
+  /** Where a picked colour is in this pattern, or -1. The picture's own colours shift a little with the size, so there the closest will do. */
+  function indexOfPick(code) {
+    const exact = pattern.colors.findIndex((c) => c.code === code);
+    if (exact >= 0 || state.beads !== MATCH || unused().some((c) => c.code === code)) return exact;
+    const gaps = pattern.colors.map((c) => ciede2000(toLab(c.hex), toLab(code)));
+    const least = Math.min(...gaps);
+    return least < SAME_COLOUR ? gaps.indexOf(least) : -1;
+  }
+  /** The picked colours that this pattern has, as indexes. */
+  const picked = () => new Set(state.picked.map(indexOfPick).filter((i) => i >= 0));
+
+  function pick(codes) {
+    state.picked = codes;
+    if (state.fade) say('');
+    renderPicked();
+  }
+
+  function renderPicked() {
+    const on = picked();
+    for (const id of ['show-list', 'colour-list']) {
+      $(id).querySelectorAll('.swatch').forEach((swatch, i) => swatch.setAttribute('aria-pressed', String(on.has(i))));
+    }
+    $('show').classList.toggle('on', on.size > 0);
+    const others = on.size > 0 && on.size < pattern.colors.length;
+    if (!others) state.fade = false; // so that a later pick does not quietly give an incomplete PDF
+    $('fade').checked = state.fade;
+    $('fade-row').hidden = !others;
+    preview.showOnly(others ? on : new Set());
+  }
+
+  function colourSwatch(c, i, label = `${i + 1}, ${c.name}`) {
+    const swatch = el('button', { type: 'button', className: 'swatch', textContent: i + 1, title: label });
+    swatch.style.background = c.hex;
+    swatch.style.color = inkOn(c.hex);
+    swatch.setAttribute('aria-label', label);
+    swatch.onclick = () => {
+      const on = picked();
+      if (!on.delete(i)) on.add(i);
+      pick([...on].map((n) => pattern.colors[n].code));
+    };
+    return swatch;
+  }
+
   function renderColours() {
     $('list-title').textContent = count(pattern.colors.length, 'color');
     $('list-hint').hidden = !pattern.colors.length;
     $('colour-list').replaceChildren(...pattern.colors.map((c, i) => {
-      const swatch = el('button', { type: 'button', className: 'swatch', textContent: i + 1 });
-      swatch.style.background = c.hex;
-      swatch.style.color = inkOn(c.hex);
-      swatch.setAttribute('aria-pressed', 'false');
-      swatch.setAttribute('aria-label', `${i + 1}, ${c.name}: show in the preview`);
-      swatch.onclick = () => {
-        const on = swatch.getAttribute('aria-pressed') !== 'true';
-        for (const other of $('colour-list').querySelectorAll('.swatch')) other.setAttribute('aria-pressed', 'false');
-        swatch.setAttribute('aria-pressed', String(on));
-        preview.highlight(on ? i : -1);
-      };
       const what = el('div', { className: 'what' }, el('b', { textContent: c.name }), ` - ${count(c.count, 'bead')}`);
       const code = c.code === c.name ? '' : c.code;
       const detail = [code, c.note].filter(Boolean).join('. ');
@@ -248,8 +285,11 @@ function main(ownSource) {
         update();
         $('unused-list').lastElementChild?.querySelector('button')?.focus({ preventScroll: true });
       };
-      return el('li', {}, swatch, what, drop);
+      return el('li', {}, colourSwatch(c, i, `${i + 1}, ${c.name}: show in the preview`), what, drop);
     }));
+    $('show-list').replaceChildren(...pattern.colors.map((c, i) => colourSwatch(c, i)));
+    renderPicked();
+    showMore();
   }
 
   function renderUnused() {
@@ -375,7 +415,7 @@ function main(ownSource) {
       analysis = found;
       kept = mine ? { name: file.name || '' } : null;
       if (title !== undefined) state.title = title;
-      if (fresh) Object.assign(state, { size: { mode: 'auto', width: 0 }, unused: {}, background: 'auto' });
+      if (fresh) Object.assign(state, { size: { mode: 'auto', width: 0 }, unused: {}, background: 'auto', picked: [] });
       if (damaged) show($('picture-error'), 'Part of this picture seems to be missing or damaged, as if it was only half downloaded. The pattern shows what could be read. Try saving the picture again.');
       if (mine) keepForReload(file, kept);
       renderOriginal();
@@ -460,6 +500,7 @@ function main(ownSource) {
   }
   $('beads').onchange = () => {
     state.beads = $('beads').value;
+    state.picked = [];
     $('owned-search').value = '';
     renderBeads();
     update();
@@ -534,6 +575,10 @@ function main(ownSource) {
     state.guides = $('guides').checked;
     say('');
   };
+  $('fade').onchange = () => {
+    state.fade = $('fade').checked;
+    say('');
+  };
   $('skip').onchange = () => {
     state.skip = $('skip').checked;
     say('');
@@ -560,6 +605,27 @@ function main(ownSource) {
   $('zoom-in').onclick = preview.zoomIn;
   $('zoom-out').onclick = preview.zoomOut;
   $('zoom-fit').onclick = preview.fit;
+  $('show-all').onclick = () => {
+    pick([]);
+    const list = $('show-list');
+    const edge = list.getBoundingClientRect().left + (list.scrollLeft > 2 ? 32 : 0); // clear of the fading end
+    [...list.children].find((swatch) => swatch.getBoundingClientRect().left >= edge)?.focus({ preventScroll: true });
+  };
+  /** Fades the row of colours out at the ends where there are more. */
+  function showMore() {
+    const { scrollLeft, scrollWidth, clientWidth, classList } = $('show-list');
+    classList.toggle('before', scrollLeft > 2);
+    classList.toggle('after', scrollLeft + clientWidth < scrollWidth - 2);
+  }
+  $('show-list').onscroll = showMore;
+  new ResizeObserver(showMore).observe($('show-list'));
+  $('show-list').addEventListener('wheel', (e) => {
+    // A mouse wheel only turns up and down.
+    const before = $('show-list').scrollLeft;
+    if (e.deltaX || e.ctrlKey) return;
+    $('show-list').scrollLeft += e.deltaY * (e.deltaMode === 1 ? 24 : 1);
+    if ($('show-list').scrollLeft !== before) e.preventDefault();
+  }, { passive: false });
   $('numbers').onchange = () => preview.setNumbers($('numbers').checked);
 
   // --- Saving ---------------------------------------------------------------------------------
@@ -607,12 +673,14 @@ function main(ownSource) {
     try {
       const title = state.title.trim() || 'Bead pattern';
       const boardId = state.board; // it can be switched while the PDF is being made
+      const some = state.fade;
       const bytes = await engine.pdf({
         pattern, title, boardId, brand: palette()?.brand || '', paper: state.paper,
         skipEmptyBoards: state.skip, guides: state.guides, previewImage: patternPicture(pattern),
+        picked: some ? [...picked()] : null,
       });
       const slug = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-      await save(`${slug || 'bead-pattern'}-${boardId}.pdf`, new Blob([bytes], { type: 'application/pdf' }));
+      await save(`${slug || 'bead-pattern'}-${boardId}${some ? '-some-colors' : ''}.pdf`, new Blob([bytes], { type: 'application/pdf' }));
     } catch (error) {
       console.error(error);
       say('The PDF couldn\u2019t be made. Try a smaller size.', true);
@@ -646,7 +714,7 @@ function main(ownSource) {
       }
     }
     if (saved?.mine) {
-      Object.assign(state, { size: { mode: 'auto', width: 0 }, unused: {} });
+      Object.assign(state, { size: { mode: 'auto', width: 0 }, unused: {}, picked: [] });
       openPicture(sampleFile(), { mine: false, title: SAMPLE_TITLE })
         .then(() => show($('picture-error'), 'The page was updated and your picture was too big to keep. Please add it again.'));
     } else openPicture(sampleFile(), { mine: false });

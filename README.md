@@ -27,7 +27,7 @@ It is one file, so you can send `bead-pattern-maker.html` as it is, or put it on
 - A plain background is removed by default. If the page removes something you wanted, press "Keep it" or set "Background" to "Keep".
 - **Size.** Pixel art usually gets one bead per pixel; other pictures are fitted onto one board. Change it with "Width in beads" or the quick buttons. More beads mean more detail, more boards and more work.
 - **Simpler pattern.** Lower "Most colors to use" (it starts at 16), or press "Don't use" next to a color. You can bring it back under "Not using".
-- **Finding beads.** Press a color's number in the list to highlight it in the preview.
+- **Finding beads.** If a detailed pattern is hard to read, press one or more numbers in the "Show only" row under the preview, or in the color list: the other colors fade until you press "Show all".
 - **Other adjustments.** "Style" switches between drawings and photos. "Fine-tune" has tidying, brightness, contrast, color strength, shading and edge cropping.
 
 ## Bead colors
@@ -55,7 +55,7 @@ The counts include special finishes (clear, glitter, glow and so on), which star
 - A color list with each color's number, name, code and bead count.
 - One page per board: a grid with a color number on every bead and a light X on every empty peg.
 
-You can choose Letter or A4 paper and add a thicker line every 10 pegs. Blank boards are left out unless you untick "Leave out blank boards". The board pages are charts to read from, **not actual size**, so do not put them under a clear pegboard.
+You can choose Letter or A4 paper and add a thicker line every 10 pegs. Blank boards are left out unless you untick "Leave out blank boards". While some colors are picked under "Show only", you can also tick "Fade the other colors": the board pages then print the picked colors in full with their numbers, and the other beads pale without one. The board pages are charts to read from, **not actual size**, so do not put them under a clear pegboard.
 
 ## Known limits
 

@@ -15,6 +15,7 @@ const BLACK = [0, 0, 0];
 const WHITE = [255, 255, 255];
 const FOOTER_GREY = [100, 100, 100];
 const EMPTY_GREY = [200, 200, 200];
+const FADED = [244, 244, 244]; // what beads fade towards when only some colours are picked
 
 // Letters and punctuation that Unicode decomposition does not reduce to ASCII.
 const TRANSLITERATE = {
@@ -57,6 +58,7 @@ function textColorOn(rgb) {
 
 export function buildPatternPdf({
   pattern, title, boardId, brand, previewImage, paper = 'letter', skipEmptyBoards = true, guides = false,
+  picked = null, // indexes of the only colours to print in full on the board pages; null = all
 }) {
   const layout = layoutBoards(pattern, boardId);
   const board = BOARDS[boardId];
@@ -73,6 +75,8 @@ export function buildPatternPdf({
     const rgb = hexToRgb(c.hex);
     return { ...c, rgb, textColor: textColorOn(rgb) };
   });
+  const isFaded = (color) => !!picked && color >= 0 && !picked.includes(color);
+  const boardFills = colors.map((c, i) => (isFaded(i) ? c.rgb.map((v, k) => FADED[k] * 0.89 + v * 0.11) : c.rgb));
 
   // A pattern without any bead still gets its (blank) boards rather than no pages at all.
   const skipping = skipEmptyBoards && layout.boards.some((b) => b.beadCount > 0);
@@ -187,14 +191,14 @@ export function buildPatternPdf({
   }
 
   /** Fills beads, one rectangle per horizontal run of a colour to keep files small. */
-  function fillCells(x0, y0, columns, rowCount, left_, top, pitch) {
+  function fillCells(x0, y0, columns, rowCount, left_, top, pitch, fills = colors.map((c) => c.rgb)) {
     for (let y = 0; y < rowCount; y++) {
       for (let x = 0; x < columns;) {
         const color = cellAt(x0 + x, y0 + y);
         let end = x + 1;
         while (end < columns && cellAt(x0 + end, y0 + y) === color) end++;
         if (color >= 0) {
-          doc.setFillColor(...colors[color].rgb);
+          doc.setFillColor(...fills[color]);
           doc.rect(left_ + x * pitch, top + y * pitch, (end - x) * pitch, pitch, 'F');
         }
         x = end;
@@ -280,8 +284,12 @@ export function buildPatternPdf({
     font(12);
     doc.setTextColor(...BLACK);
     doc.text(`Board: ${b.label}`, left, 40);
+    if (picked) {
+      font(10);
+      doc.text(pickedText(), left, 56);
+    }
 
-    fillCells(b.x0, b.y0, size, size, left, GRID_TOP, pitch);
+    fillCells(b.x0, b.y0, size, size, left, GRID_TOP, pitch, boardFills);
 
     doc.setDrawColor(...BLACK).setLineWidth(0.2);
     for (let i = 1; i < size; i++) {
@@ -309,11 +317,24 @@ export function buildPatternPdf({
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const color = cellAt(b.x0 + x, b.y0 + y);
+        if (isFaded(color)) continue;
         const mark = color >= 0 ? marks[color] : emptyMark;
         doc.setFontSize(mark.fontSize).setTextColor(...mark.color);
         doc.text(mark.text, left + x * pitch + mark.dx, GRID_TOP + y * pitch + mark.dy);
       }
     }
+  }
+
+  /** 'Showing colors 1, 4, 7. Others are faded.', listing no more numbers than fit on the line. */
+  function pickedText() {
+    const numbers = picked.map((i) => i + 1).sort((a, b) => a - b);
+    const text = (n) => {
+      const more = n < numbers.length ? ` and ${numbers.length - n} more` : '';
+      return `Showing color${numbers.length === 1 ? '' : 's'} ${numbers.slice(0, n).join(', ')}${more}. Others are faded.`;
+    };
+    let n = numbers.length;
+    while (n > 1 && textWidth(text(n)) > CONTENT_WIDTH) n--;
+    return text(n);
   }
 
   function drawGuides(size, pitch, right, bottom) {

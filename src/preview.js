@@ -3,6 +3,7 @@
 const BOARD = '#ededeb';
 const BOARD_EDGE = '#bdbdb9';
 const PEG = '#d0d0cc';
+const RIM = '#111111';
 const NUMBERS_FROM = 13; // pixels per bead from which a number is readable
 const MAX_CELL = 44;
 
@@ -17,8 +18,11 @@ export function inkOn(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#111' : '#fff';
 }
 
+/** What is left of a colour that is not picked: a pale hint of it. */
+const fade = (hex) => `#${rgbOf(PEG).map((v, i) => Math.round(v * 0.85 + rgbOf(hex)[i] * 0.15).toString(16).padStart(2, '0')).join('')}`;
+
 /** One bead (or an empty peg when hex is null) as a small picture, `size` device pixels wide. */
-function beadSprite(hex, size, label, full) {
+function beadSprite(hex, size, label, full, faded) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext('2d');
@@ -31,6 +35,11 @@ function beadSprite(hex, size, label, full) {
   };
   if (!hex) {
     disc(size * 0.19, PEG);
+    return canvas;
+  }
+  if (faded) {
+    // Small, flat and without a hole: a gap among picked beads has to show even where the colours are alike.
+    disc(size * 0.32, fade(hex));
     return canvas;
   }
   const ink = inkOn(hex);
@@ -72,14 +81,16 @@ function beadSprite(hex, size, label, full) {
 
 /**
  * Paints pattern cells into ctx. `cell` is the bead size in device pixels, (ox, oy) where bead 0,0 starts.
- * Only what falls inside w x h is drawn.
+ * Only what falls inside w x h is drawn. With `picked` colours (a set of indexes), all others are faded.
  */
-function paintBeads(ctx, pattern, cell, ox, oy, w, h, { extentW, extentH, numbers, only = -1, full = cell < 11 }) {
+function paintBeads(ctx, pattern, cell, ox, oy, w, h, { extentW, extentH, numbers, picked = new Set(), full = cell < 11 }) {
   const x0 = Math.max(0, Math.floor(-ox / cell));
   const y0 = Math.max(0, Math.floor(-oy / cell));
   const x1 = Math.min(extentW, Math.ceil((w - ox) / cell));
   const y1 = Math.min(extentH, Math.ceil((h - oy) / cell));
   const at = (x, y) => (x < pattern.width && y < pattern.height ? pattern.cells[y * pattern.width + x] : -1);
+  const shows = (c) => !picked.size || picked.has(c);
+  const rim = Math.max(1, Math.round(cell * 0.09)); // dark, around picked beads: white ones would be lost without it
 
   if (cell < 4) {
     // Too small for round beads: one flat pixel per bead, scaled up.
@@ -87,29 +98,51 @@ function paintBeads(ctx, pattern, cell, ox, oy, w, h, { extentW, extentH, number
     tiny.width = pattern.width;
     tiny.height = pattern.height;
     const tinyCtx = tiny.getContext('2d');
-    const img = tinyCtx.createImageData(pattern.width, pattern.height);
-    const colors = pattern.colors.map((c) => rgbOf(c.hex));
-    pattern.cells.forEach((c, i) => {
-      if (c >= 0) img.data.set([...colors[c], only >= 0 && c !== only ? 40 : 255], i * 4);
-    });
-    tinyCtx.putImageData(img, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(tiny, ox, oy, pattern.width * cell, pattern.height * cell);
+    const paint = (which, colorOf, shifts = [[0, 0]]) => {
+      const img = tinyCtx.createImageData(pattern.width, pattern.height);
+      const colors = pattern.colors.map((c) => [...rgbOf(colorOf(c.hex)), 255]);
+      pattern.cells.forEach((c, i) => {
+        if (c >= 0 && which(c)) img.data.set(colors[c], i * 4);
+      });
+      tinyCtx.putImageData(img, 0, 0);
+      for (const [dx, dy] of shifts) ctx.drawImage(tiny, ox + dx, oy + dy, pattern.width * cell, pattern.height * cell);
+    };
+    if (picked.size) {
+      paint((c) => !shows(c), fade);
+      if (cell >= 2) {
+        // Bits of board between them, as around the larger faded beads.
+        ctx.fillStyle = BOARD;
+        for (let x = x0; x < x1; x++) ctx.fillRect(Math.round(ox + x * cell), oy, 1, pattern.height * cell);
+        for (let y = y0; y < y1; y++) ctx.fillRect(ox, Math.round(oy + y * cell), pattern.width * cell, 1);
+      }
+      paint(shows, () => RIM, [[-rim, -rim], [rim, -rim], [-rim, rim], [rim, rim]]);
+    }
+    paint(shows, (hex) => hex);
     return;
   }
 
   const size = Math.max(1, Math.round(cell));
   const empty = beadSprite(null, size);
-  const beads = pattern.colors.map((c, i) => beadSprite(c.hex, size, numbers ? String(i + 1) : '', full));
-  for (let y = y0; y < y1; y++) {
-    const top = Math.round(oy + y * cell);
-    for (let x = x0; x < x1; x++) {
-      const c = at(x, y);
-      ctx.globalAlpha = only >= 0 && c >= 0 && c !== only ? 0.14 : 1;
-      ctx.drawImage(c < 0 ? empty : beads[c], Math.round(ox + x * cell), top);
+  const beads = pattern.colors.map((c, i) => (shows(i) ? beadSprite(c.hex, size, numbers ? String(i + 1) : '', full) : beadSprite(c.hex, size, '', full, true)));
+  const paint = (which, draw) => {
+    for (let y = y0; y < y1; y++) {
+      const top = Math.round(oy + y * cell);
+      for (let x = x0; x < x1; x++) {
+        const c = at(x, y);
+        if (which(c)) draw(c, Math.round(ox + x * cell), top);
+      }
     }
+  };
+  if (picked.size) {
+    paint((c) => !shows(c), (c, x, y) => ctx.drawImage(beads[c] || empty, x, y));
+    ctx.fillStyle = RIM;
+    ctx.beginPath();
+    const radius = (size / 2 + rim) * (full ? 0.56 : numbers ? 0.4 : 1);
+    paint(shows, (c, x, y) => ctx.roundRect(x - rim, y - rim, size + rim * 2, size + rim * 2, radius));
+    ctx.fill();
   }
-  ctx.globalAlpha = 1;
+  paint(picked.size ? shows : () => true, (c, x, y) => ctx.drawImage(beads[c] || empty, x, y));
 }
 
 /** The pattern on its own as a picture, for the PDF's first page. */
@@ -129,7 +162,7 @@ export function createPreview(canvas, { onView }) {
   let pattern = null;
   let boardSize = 50;
   let numbers = false;
-  let only = -1;
+  let picked = new Set();
   let zoom = 1;
   let centre = null; // in beads; null = middle of the pattern
   let frame = 0;
@@ -215,7 +248,7 @@ export function createPreview(canvas, { onView }) {
       }
     }
     paintBeads(ctx, pattern, cell, ox, oy, canvas.width, canvas.height, {
-      extentW: e.w, extentH: e.h, numbers: numbers && v.cell >= NUMBERS_FROM, only,
+      extentW: e.w, extentH: e.h, numbers: numbers && v.cell >= NUMBERS_FROM, picked,
     });
     if (labels) {
       // Where one board ends and the next begins, over the beads.
@@ -322,7 +355,6 @@ export function createPreview(canvas, { onView }) {
       const same = pattern && pattern.width === next.width && pattern.height === next.height && boardSize === size;
       pattern = next;
       boardSize = size;
-      only = -1;
       if (!same) {
         zoom = 1;
         centre = null;
@@ -342,9 +374,9 @@ export function createPreview(canvas, { onView }) {
       }
       redraw();
     },
-    highlight(index) {
-      if (only === index) return;
-      only = index;
+    /** Fades all colours but these (a set of indexes); an empty set shows everything. */
+    showOnly(next) {
+      picked = next;
       redraw();
     },
   };
